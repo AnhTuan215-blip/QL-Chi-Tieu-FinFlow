@@ -8,9 +8,7 @@ binding = "ASSETS"
 not_found_handling = "single-page-application"
 run_worker_first = true
 
-# Sau khi tạo D1 database `finflow-db` trên Cloudflare (`npx wrangler d1 create finflow-db`),
-# hãy bỏ comment 4 dòng dưới và thay `YOUR_DATABASE_ID` bằng UUID thật rồi push lại:
-# [[d1_databases]]
-# binding = "DB"
-# database_name = "finflow-db"
-# database_id = "YOUR_DATABASE_ID"
+[[d1_databases]]
+binding = "DB"
+database_name = "finflow-db"
+database_id = "712c65e9-3a79-407e-a085-c1a35f65be79"
