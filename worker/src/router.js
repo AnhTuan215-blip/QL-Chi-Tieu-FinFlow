@@ -35,6 +35,68 @@ function getMonthBounds(year, month) {
   }
 }
 
+let schemaPromise = null
+
+async function ensureSchema(db) {
+  if (!schemaPromise) {
+    schemaPromise = (async () => {
+      await db.batch([
+        db.prepare(`CREATE TABLE IF NOT EXISTS categories (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          name TEXT NOT NULL UNIQUE,
+          type TEXT NOT NULL CHECK(type IN ('expense', 'income', 'both')),
+          icon TEXT DEFAULT 'category',
+          color TEXT DEFAULT '#64748B',
+          created_at TEXT DEFAULT (datetime('now'))
+        )`),
+        db.prepare(`CREATE TABLE IF NOT EXISTS accounts (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          name TEXT NOT NULL,
+          type TEXT NOT NULL CHECK(type IN ('bank', 'ewallet', 'cash')),
+          account_number TEXT,
+          balance REAL DEFAULT 0,
+          color TEXT DEFAULT '#006948',
+          is_active INTEGER DEFAULT 1,
+          created_at TEXT DEFAULT (datetime('now'))
+        )`),
+        db.prepare(`CREATE TABLE IF NOT EXISTS transactions (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          type TEXT NOT NULL CHECK(type IN ('income', 'expense')),
+          amount REAL NOT NULL,
+          date TEXT NOT NULL,
+          category TEXT NOT NULL,
+          account TEXT NOT NULL,
+          description TEXT NOT NULL,
+          tags TEXT DEFAULT '',
+          receipt_url TEXT DEFAULT '',
+          created_at TEXT DEFAULT (datetime('now')),
+          updated_at TEXT DEFAULT (datetime('now'))
+        )`),
+        db.prepare(`CREATE TABLE IF NOT EXISTS budgets (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          year INTEGER NOT NULL,
+          month INTEGER NOT NULL,
+          category TEXT NOT NULL,
+          icon TEXT DEFAULT 'category',
+          limit_amount REAL NOT NULL DEFAULT 0,
+          created_at TEXT DEFAULT (datetime('now')),
+          updated_at TEXT DEFAULT (datetime('now')),
+          UNIQUE(year, month, category)
+        )`),
+        db.prepare(`CREATE INDEX IF NOT EXISTS idx_transactions_date ON transactions(date)`),
+        db.prepare(`CREATE INDEX IF NOT EXISTS idx_transactions_type ON transactions(type)`),
+        db.prepare(`CREATE INDEX IF NOT EXISTS idx_transactions_category ON transactions(category)`),
+        db.prepare(`CREATE INDEX IF NOT EXISTS idx_transactions_account ON transactions(account)`),
+        db.prepare(`CREATE INDEX IF NOT EXISTS idx_budgets_period ON budgets(year, month)`),
+      ])
+    })().catch((e) => {
+      schemaPromise = null
+      throw e
+    })
+  }
+  return schemaPromise
+}
+
 export async function handleApiRequest(request, db, path) {
   const url = new URL(request.url)
   const method = request.method.toUpperCase()
@@ -48,43 +110,50 @@ export async function handleApiRequest(request, db, path) {
   }
 
   try {
-    if (path === '/summary' && method === 'GET') return handleSummary(url, db)
+    await ensureSchema(db)
+
+    if (path === '/health' && method === 'GET') {
+      const tables = await db.prepare(`SELECT name FROM sqlite_master WHERE type='table'`).all()
+      return json({ ok: true, db_bound: true, tables: (tables.results || []).map(r => r.name) })
+    }
+
+    if (path === '/summary' && method === 'GET') return await handleSummary(url, db)
 
     if (path === '/transactions') {
-      if (method === 'GET') return handleGetTransactions(url, db)
-      if (method === 'POST') return handleCreateTransaction(await parseBody(request), db)
+      if (method === 'GET') return await handleGetTransactions(url, db)
+      if (method === 'POST') return await handleCreateTransaction(await parseBody(request), db)
     }
     const txMatch = path.match(/^\/transactions\/(\d+)$/)
     if (txMatch) {
       const id = txMatch[1]
-      if (method === 'PUT') return handleUpdateTransaction(id, await parseBody(request), db)
-      if (method === 'DELETE') return handleDeleteTransaction(id, db)
+      if (method === 'PUT') return await handleUpdateTransaction(id, await parseBody(request), db)
+      if (method === 'DELETE') return await handleDeleteTransaction(id, db)
     }
 
     if (path === '/budgets') {
-      if (method === 'GET') return handleGetBudgets(url, db)
-      if (method === 'POST') return handleCreateBudget(await parseBody(request), db)
+      if (method === 'GET') return await handleGetBudgets(url, db)
+      if (method === 'POST') return await handleCreateBudget(await parseBody(request), db)
     }
-    if (path === '/budgets/copy' && method === 'POST') return handleCopyBudgets(await parseBody(request), db)
-    if (path === '/budgets/cover' && method === 'POST') return handleCoverBudgetOverspend(await parseBody(request), db)
+    if (path === '/budgets/copy' && method === 'POST') return await handleCopyBudgets(await parseBody(request), db)
+    if (path === '/budgets/cover' && method === 'POST') return await handleCoverBudgetOverspend(await parseBody(request), db)
     const bgMatch = path.match(/^\/budgets\/(\d+)$/)
     if (bgMatch) {
       const id = bgMatch[1]
-      if (method === 'PUT') return handleUpdateBudget(id, await parseBody(request), db)
-      if (method === 'DELETE') return handleDeleteBudget(id, db)
+      if (method === 'PUT') return await handleUpdateBudget(id, await parseBody(request), db)
+      if (method === 'DELETE') return await handleDeleteBudget(id, db)
     }
 
-    if (path === '/categories' && method === 'GET') return handleGetCategories(db)
-    if (path === '/accounts' && method === 'GET') return handleGetAccounts(db)
+    if (path === '/categories' && method === 'GET') return await handleGetCategories(db)
+    if (path === '/accounts' && method === 'GET') return await handleGetAccounts(db)
 
-    if (path === '/reports/monthly' && method === 'GET') return handleMonthlyTrend(url, db)
-    if (path === '/reports/top-expenses' && method === 'GET') return handleTopExpenses(url, db)
-    if (path === '/reports/category-breakdown' && method === 'GET') return handleCategoryBreakdown(url, db)
+    if (path === '/reports/monthly' && method === 'GET') return await handleMonthlyTrend(url, db)
+    if (path === '/reports/top-expenses' && method === 'GET') return await handleTopExpenses(url, db)
+    if (path === '/reports/category-breakdown' && method === 'GET') return await handleCategoryBreakdown(url, db)
 
     return err('Not found', 404)
   } catch (e) {
     console.error(e)
-    return err(e.message || 'Internal server error', 500)
+    return err(e?.message || 'Internal server error', 500)
   }
 }
 

@@ -5,11 +5,23 @@ async function request(path, options = {}) {
     headers: { 'Content-Type': 'application/json', ...options.headers },
     ...options,
   })
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({ error: res.statusText }))
-    throw new Error(err.error || 'Request failed')
+  const text = await res.text()
+  let data = null
+  try {
+    data = text ? JSON.parse(text) : null
+  } catch {
+    // Non-JSON response (e.g., HTML error page or empty 405 body)
   }
-  return res.json()
+
+  if (!res.ok) {
+    const detail = data?.error || data?.message || (text ? text.replace(/<[^>]*>/g, ' ').trim().slice(0, 160) : '') || res.statusText
+    throw new Error(detail ? `HTTP ${res.status}: ${detail}` : `HTTP ${res.status}: Request failed`)
+  }
+
+  if (data === null) {
+    throw new Error(`HTTP ${res.status}: Máy chủ trả về dữ liệu không hợp lệ (không phải JSON)`)
+  }
+  return data
 }
 
 function buildQuery(params = {}) {
@@ -18,6 +30,9 @@ function buildQuery(params = {}) {
 }
 
 export const api = {
+  // Health check
+  getHealth: () => request('/health'),
+
   // Dashboard summary
   getSummary: (params = {}) => request(`/summary?${buildQuery(params)}`),
 
