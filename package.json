@@ -5,14 +5,14 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "fullstack": "npm run build && wrangler pages dev dist --port 8788 --persist-to \"%LOCALAPPDATA%\\finflow-wrangler\"",
+    "fullstack": "npm run build && wrangler dev -c wrangler.local.toml --port 8788 --persist-to \"%LOCALAPPDATA%\\finflow-wrangler\"",
     "build": "vite build",
     "preview": "vite preview",
     "db:init": "wrangler d1 execute finflow-db --file=worker/schema.sql --remote",
-    "db:init:local": "wrangler d1 execute finflow-db --file=worker/schema.sql --local --persist-to \"%LOCALAPPDATA%\\finflow-wrangler\"",
+    "db:init:local": "wrangler d1 execute finflow-db -c wrangler.local.toml --file=worker/schema.sql --local --persist-to \"%LOCALAPPDATA%\\finflow-wrangler\"",
     "db:seed": "wrangler d1 execute finflow-db --file=worker/seed.sql --remote",
-    "db:seed:local": "wrangler d1 execute finflow-db --file=worker/seed.sql --local --persist-to \"%LOCALAPPDATA%\\finflow-wrangler\"",
-    "deploy": "npm run build && wrangler pages deploy dist --project-name=finflow"
+    "db:seed:local": "wrangler d1 execute finflow-db -c wrangler.local.toml --file=worker/seed.sql --local --persist-to \"%LOCALAPPDATA%\\finflow-wrangler\"",
+    "deploy": "npm run build && wrangler deploy"
   },
   "dependencies": {
     "react": "^18.3.1",
