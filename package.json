@@ -1,0 +1,31 @@
+{
+  "name": "finflow",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "fullstack": "npm run build && wrangler pages dev dist --port 8788 --persist-to \"%LOCALAPPDATA%\\finflow-wrangler\"",
+    "build": "vite build",
+    "preview": "vite preview",
+    "db:init": "wrangler d1 execute finflow-db --file=worker/schema.sql --remote",
+    "db:init:local": "wrangler d1 execute finflow-db --file=worker/schema.sql --local --persist-to \"%LOCALAPPDATA%\\finflow-wrangler\"",
+    "db:seed": "wrangler d1 execute finflow-db --file=worker/seed.sql --remote",
+    "db:seed:local": "wrangler d1 execute finflow-db --file=worker/seed.sql --local --persist-to \"%LOCALAPPDATA%\\finflow-wrangler\"",
+    "deploy": "npm run build && wrangler pages deploy dist --project-name=finflow"
+  },
+  "dependencies": {
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "react-router-dom": "^6.28.0",
+    "recharts": "^2.13.3"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^4.3.4",
+    "autoprefixer": "^10.4.20",
+    "postcss": "^8.4.49",
+    "tailwindcss": "^3.4.15",
+    "vite": "^6.0.1",
+    "wrangler": "^3.91.0"
+  }
+}
